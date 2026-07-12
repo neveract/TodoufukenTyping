@@ -2,12 +2,26 @@ const $ = (id) => document.getElementById(id);
 const QUESTION_COUNT = 10;
 const HINT_INTERVAL = 3000;
 const HARD_REVEAL_MISSES = 10;
+const ROMAN_ALTERNATIVES = {
+  shi:["shi","si"], chi:["chi","ti"], tsu:["tsu","tu"], fu:["fu","hu"], ji:["ji","zi"],
+  sha:["sha","sya"], shu:["shu","syu"], sho:["sho","syo"],
+  cha:["cha","tya"], chu:["chu","tyu"], cho:["cho","tyo"],
+  ja:["ja","zya"], ju:["ju","zyu"], jo:["jo","zyo"]
+};
+const ROMAN_TOKENS = Object.keys(ROMAN_ALTERNATIVES).sort((a,b) => b.length-a.length);
 const els = Object.fromEntries(["start-screen","game","result","question-number","score","combo","mode-label","region","picture","picture-icon","picture-caption","japan-map","map-note","answer-name","hard-status","hint-timer","typing-line","typed","next","remaining","feedback","hints","rank","final-score","result-detail","result-icon","sound"].map(id => [id.replaceAll("-", "_"), $(id)]));
-const state = { mode:"easy", round:[], index:0, input:"", score:0, combo:0, misses:0, questionMisses:0, revealed:0, answerRevealed:false, startedAt:0, hintInterval:null, locked:false, sound:true };
+const state = { mode:"easy", round:[], index:0, input:"", targetRoman:"", score:0, combo:0, misses:0, questionMisses:0, revealed:0, answerRevealed:false, startedAt:0, hintInterval:null, locked:false, sound:true };
 let audio;
 
 function shuffle(items) { return [...items].sort(() => Math.random() - .5); }
 function current() { return state.round[state.index]; }
+function romanVariants(roman, index=0) {
+  if(index===roman.length)return [""];
+  const token=ROMAN_TOKENS.find(item=>roman.startsWith(item,index));
+  const source=token?ROMAN_ALTERNATIVES[token]:[roman[index]];
+  const rest=romanVariants(roman,index+(token?.length||1));
+  return source.flatMap(prefix=>rest.map(suffix=>prefix+suffix));
+}
 async function buildMap() {
   const response = await fetch("assets/japan-prefectures-simplemaps.svg");
   if (!response.ok) throw new Error("日本地図を読み込めませんでした");
@@ -56,6 +70,7 @@ function start(mode) {
 function nextQuestion() {
   clearInterval(state.hintInterval); state.input=""; state.questionMisses=0; state.revealed=0; state.answerRevealed=false; state.locked=false; state.startedAt=performance.now();
   const p=current(); if(!p){ finish(); return; }
+  state.targetRoman=p.roman;
   els.question_number.textContent=state.index+1; els.region.textContent=p.region; els.picture_icon.textContent=p.icon; els.picture_caption.textContent=p.caption;
   els.picture.style.setProperty("--hue", (p.id*37)%360); els.answer_name.textContent=state.mode==="easy"?p.name:"？？？";
   els.answer_name.classList.toggle("secret",state.mode==="hard"); els.hard_status.hidden=state.mode!=="hard"; els.hard_status.querySelector("span").textContent=`あと${HARD_REVEAL_MISSES}ミスで県名公開`; els.hints.replaceChildren();
@@ -84,14 +99,14 @@ function revealHint() {
   if(state.revealed===3){ els.hard_status.querySelector("span").textContent=`あと${HARD_REVEAL_MISSES-state.questionMisses}ミスで県名公開`; clearInterval(state.hintInterval); }
 }
 function render() {
-  const p=current(); if(!p)return; els.score.textContent=String(state.score).padStart(5,"0"); els.combo.textContent=state.combo;
-  els.typed.textContent=p.roman.slice(0,state.input.length); const next=p.roman[state.input.length]||""; els.next.textContent=state.mode==="hard"&&!state.answerRevealed?(next?"•":""):next;
-  els.remaining.textContent=state.mode==="hard"&&!state.answerRevealed?"•".repeat(Math.max(0,p.roman.length-state.input.length-1)):p.roman.slice(state.input.length+1);
+  const p=current(); if(!p)return; const roman=state.targetRoman||p.roman; els.score.textContent=String(state.score).padStart(5,"0"); els.combo.textContent=state.combo;
+  els.typed.textContent=roman.slice(0,state.input.length); const next=roman[state.input.length]||""; els.next.textContent=state.mode==="hard"&&!state.answerRevealed?(next?"•":""):next;
+  els.remaining.textContent=state.mode==="hard"&&!state.answerRevealed?"•".repeat(Math.max(0,roman.length-state.input.length-1)):roman.slice(state.input.length+1);
 }
 function type(letter) {
   if(state.locked||els.game.hidden||!/^[a-z]$/.test(letter)||!current())return;
-  const p=current(), expected=p.roman[state.input.length];
-  if(letter!==expected){
+  const p=current(), nextInput=state.input+letter, variants=romanVariants(p.roman), candidates=variants.filter(roman=>roman.startsWith(nextInput));
+  if(!candidates.length){
     state.combo=0; state.misses++; state.questionMisses++; state.score=Math.max(0,state.score-25);
     if(state.mode==="hard"&&!state.answerRevealed){
       const remainingMisses=HARD_REVEAL_MISSES-state.questionMisses;
@@ -100,8 +115,10 @@ function type(letter) {
     }
     els.feedback.textContent="MISS! もう一度考えてみよう"; els.typing_line.classList.remove("miss"); void els.typing_line.offsetWidth; els.typing_line.classList.add("miss"); beep("miss"); render(); return;
   }
-  state.input+=letter; state.combo++; state.score+=100+Math.min(state.combo,20)*5; els.feedback.textContent=state.combo>=5?`${state.combo} COMBO! いい調子！`:"GOOD!"; beep("key"); render();
-  if(state.input===p.roman) correct();
+  state.input=nextInput;
+  if(!state.targetRoman.startsWith(state.input))state.targetRoman=candidates[0];
+  state.combo++; state.score+=100+Math.min(state.combo,20)*5; els.feedback.textContent=state.combo>=5?`${state.combo} COMBO! いい調子！`:"GOOD!"; beep("key"); render();
+  if(candidates.includes(state.input)) correct();
 }
 function correct() {
   state.locked=true; clearInterval(state.hintInterval); const p=current(), seconds=(performance.now()-state.startedAt)/1000; state.score+=Math.max(0,Math.round(1000-seconds*40));
