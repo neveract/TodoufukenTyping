@@ -11,7 +11,11 @@
   <main class="shell">
     <header class="topbar">
       <div><span class="kicker">日本をめぐるキーボードの旅</span><h1>都道府県タイピング</h1></div>
-      <button id="sound" type="button" aria-pressed="true">♪ 音 ON</button>
+      <div class="top-controls">
+        <span class="coin-counter" aria-label="所持コイン"><span class="coin-icon" aria-hidden="true">●</span><strong id="coin-count">0</strong></span>
+        <button id="gacha-button" type="button">特産品ガチャ</button>
+        <button id="sound" type="button" aria-pressed="true">♪ 音 ON</button>
+      </div>
     </header>
 
     <section id="start-screen" class="start-screen">
@@ -20,7 +24,7 @@
       <p>県の名物と地図を見て、都道府県名をローマ字でタイプ！</p>
       <div class="mode-cards">
         <button class="mode-card easy" data-mode="easy"><span>🌱</span><strong>イージー</strong><small>最初から県名とローマ字を表示</small></button>
-        <button class="mode-card hard" data-mode="hard"><span>🔥</span><strong>ハード</strong><small>県名なし。10回ミスで県名を表示</small></button>
+        <button class="mode-card hard" data-mode="hard"><span>🔥</span><strong>ハード</strong><small>県名なし。6秒ごとにヒント、10回ミスで県名を表示</small></button>
       </div>
       <p class="rules">全10問・正解の速さと少ないミスで高得点！</p>
     </section>
@@ -62,11 +66,27 @@
       <span class="result-icon" id="result-icon">🏆</span><p>日本一周チャレンジ 完了！</p>
       <h2 id="rank">都道府県マスター</h2><strong id="final-score">00000</strong>
       <div id="result-detail"></div>
+      <div class="coin-reward" id="coin-reward"><span class="coin-icon" aria-hidden="true">●</span><strong id="earned-coins">0</strong> コイン獲得！</div>
       <button id="again" type="button">もう一度あそぶ</button>
+      <button id="result-gacha" type="button">特産品ガチャへ</button>
       <button id="back" type="button">モード選択へ</button>
+    </section>
+
+    <section id="gacha" class="gacha" hidden aria-labelledby="gacha-title">
+      <article class="gacha-card">
+        <p class="gacha-kicker">あつめて おぼえる 日本の味</p><h2 id="gacha-title">特産品ガチャ</h2>
+        <div class="gacha-machine" id="gacha-machine"><div id="gacha-effects" class="gacha-effects"></div><span id="gacha-capsule">?</span></div>
+        <p id="gacha-result" class="gacha-result">1回 30コイン</p><p id="gacha-prefecture" class="gacha-prefecture">どこの特産品が出るかな？</p>
+        <button id="draw-gacha" class="primary-button" type="button">30コインで回す</button><button id="back-from-gacha" type="button">もどる</button>
+      </article>
+      <article class="collection-card">
+        <div class="collection-heading"><div><p>発見した特産品</p><h2>特産品ずかん</h2></div><strong><span id="collection-count">0</span> / 141</strong></div>
+        <div id="specialty-collection" class="specialty-collection"></div>
+      </article>
     </section>
   </main>
   <script src="prefectures.js"></script>
+  <script src="specialties.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
