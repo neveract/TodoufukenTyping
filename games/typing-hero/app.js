@@ -150,8 +150,23 @@ function animateHit(letter, onImpact) {
   projectile.style.setProperty("--magic-duration", `${flightDuration}ms`);
   projectile.style.setProperty("--arc-y", `${arcHeight}px`);
   projectile.style.setProperty("--arc-y-soft", `${Math.round(arcHeight * .72)}px`);
+  projectile.style.animation = "none";
   projectile.addEventListener("animationend", () => projectile.remove(), { once: true });
   els.field.append(projectile);
+  const projectileRect = projectile.getBoundingClientRect();
+  const enemyRectAtLaunch = els.enemy.getBoundingClientRect();
+  const targetX = enemyRectAtLaunch.left + enemyRectAtLaunch.width / 2 - (projectileRect.left + projectileRect.width / 2);
+  const targetY = enemyRectAtLaunch.top + enemyRectAtLaunch.height / 2 - (projectileRect.top + projectileRect.height / 2);
+  projectile.style.setProperty("--magic-x-25", `${targetX * .25}px`);
+  projectile.style.setProperty("--magic-x-50", `${targetX * .5}px`);
+  projectile.style.setProperty("--magic-x-75", `${targetX * .75}px`);
+  projectile.style.setProperty("--magic-x", `${targetX}px`);
+  projectile.style.setProperty("--magic-y-25", `${targetY * .25 + arcHeight * .72}px`);
+  projectile.style.setProperty("--magic-y-50", `${targetY * .5 + arcHeight}px`);
+  projectile.style.setProperty("--magic-y-75", `${targetY * .75 + arcHeight * .72}px`);
+  projectile.style.setProperty("--magic-y", `${targetY}px`);
+  void projectile.offsetWidth;
+  projectile.style.animation = `magic-fly ${flightDuration}ms linear forwards`;
   els.hero.classList.remove("attack");
   void els.hero.offsetWidth; els.hero.classList.add("attack");
   setTimeout(() => els.hero.classList.remove("attack"), 260);
@@ -172,12 +187,16 @@ function animateHit(letter, onImpact) {
     for (let i = 0; i < Math.min(3 + Math.floor(state.combo / 4), 9); i++) {
       const spark = document.createElement("i");
       spark.className = "hit-spark";
+      spark.style.left = `${impactCenterX}px`;
+      spark.style.top = `${impactCenterY}px`;
+      spark.style.right = "auto";
+      spark.style.bottom = "auto";
       spark.style.setProperty("--spark-angle", `${-105 + i * 35 + Math.random() * 18}deg`);
       spark.style.setProperty("--spark-distance", `${45 + Math.random() * 50}px`);
       spark.addEventListener("animationend", () => spark.remove(), { once: true });
       els.field.append(spark);
     }
-    els.damage.textContent = `-${damage}`; els.damage.className = `damage ${magicType}`; void els.damage.offsetWidth; els.damage.classList.add("show");
+    els.damage.textContent = `-${damage}`; els.damage.className = `damage ${magicType}`; els.damage.style.left = `${impactCenterX - 24}px`; els.damage.style.top = `${impactCenterY - 34}px`; els.damage.style.right = "auto"; els.damage.style.bottom = "auto"; void els.damage.offsetWidth; els.damage.classList.add("show");
     magicHitSound(magicType);
     onImpact?.();
   }, Math.round(flightDuration * .86));
