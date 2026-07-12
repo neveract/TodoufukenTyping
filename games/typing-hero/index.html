@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1024">
+  <title>Typing Hero</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="portal-back" href="../../">← タイピングひろばへ</a>
+  <main class="shell">
+    <header class="topbar">
+      <div><span class="eyebrow">KEYBOARD ACTION RPG</span><h1>TYPING HERO</h1></div>
+      <select id="difficulty" hidden><option value="all"></option><option value="home"></option><option value="top"></option><option value="bottom"></option></select><button id="gacha-button" hidden></button>
+      <div class="controls"><button id="hero-toggle" type="button">魔法使い</button><span class="coin-counter" aria-label="コイン"><span class="coin-icon" aria-hidden="true"></span><strong id="coin-count">0</strong></span><button id="sound" aria-pressed="true">音 ON</button><button id="restart" hidden>メニューへ</button></div>
+    </header>
+    <section class="start-menu" id="start-menu">
+      <p class="start-kicker">CHOOSE YOUR TRAINING</p>
+      <h2>冒険の難易度を選ぼう</h2>
+      <div class="difficulty-grid">
+        <button class="difficulty-card" data-difficulty="home"><strong>中央列</strong><span>ASDFGHJKL</span><small>ホームポジションから練習</small></button>
+        <button class="difficulty-card" data-difficulty="top"><strong>上の列</strong><span>QWERTYUIOP</span><small>上段のキーだけで練習</small></button>
+        <button class="difficulty-card" data-difficulty="bottom"><strong>下の列</strong><span>ZXCVBNM</span><small>下段のキーだけで練習</small></button>
+        <button class="difficulty-card featured" data-difficulty="all"><strong>全部</strong><span>ALL KEYS</span><small>今までどおり単語で挑戦</small></button>
+      </div>
+      <button id="menu-gacha" class="menu-gacha-button"><span class="coin-icon" aria-hidden="true"></span> 装備ガチャへ</button>
+    </section>
+    <section class="hud" id="hud" hidden>
+      <div><small>TIME</small><strong><span id="time-left">60</span> SEC</strong></div>
+      <div><small>SCORE</small><strong id="score">000000</strong></div>
+      <div><small>DEFEATED</small><strong><span id="defeated-count">0</span> ENEMIES</strong></div>
+      <div class="hp"><small>HERO HP</small><span><i id="hp-bar"></i></span></div>
+    </section>
+    <section class="battlefield" id="battlefield" aria-label="戦闘画面" hidden>
+      <div class="vignette"></div><div class="speed-lines"></div>
+      <div class="enemy-card" id="enemy-card"><span id="enemy-name">GOBLIN KNIGHT</span><div><i id="enemy-hp"></i></div></div>
+      <div class="hero actor" id="hero" data-character="mage" aria-label="主人公：魔法使い"><i class="cape"></i><i class="head"></i><i class="body"></i><i class="sword"></i></div>
+      <div class="enemy actor" id="enemy" aria-label="敵"><i></i><b></b><em></em></div>
+      <div class="damage" id="damage"></div>
+      <div class="ground-shadow hero-shadow"></div><div class="ground-shadow enemy-shadow"></div>
+      <div class="message" id="message">敵が現れた！</div>
+    </section>
+    <section class="typing-panel" id="typing-panel" hidden>
+      <p class="prompt-label">TYPE TO ATTACK</p>
+      <h2 id="japanese">勇者</h2>
+      <div class="roman"><span id="typed"></span><span id="next-key"></span><span id="remaining"></span><i></i></div>
+      <p id="feedback">キーボードを打って攻撃しよう</p>
+      <div class="keyboard" id="keyboard"></div>
+    </section>
+    <section class="result" id="result" hidden>
+      <p>TIME ATTACK COMPLETE</p><div id="rank-stars" class="rank-stars" aria-label="星評価"></div><h2 id="rank-title">駆け出し冒険者</h2><strong><span id="final-defeated">0</span> ENEMIES</strong><small class="result-score">SCORE <span id="final-score">000000</span></small>
+      <div class="result-stats">
+        <div class="result-stat"><small>CPM</small><strong id="final-cpm">0</strong><span id="cpm-stars" class="stat-stars" aria-label="CPM 星1"></span></div>
+        <div class="result-stat"><small>正確さ</small><strong><span id="final-accuracy">100.0</span><em>%</em></strong><span id="accuracy-stars" class="stat-stars" aria-label="正確さ 星5"></span></div>
+      </div>
+      <p id="result-detail"></p><button id="again">もう一度あそぶ</button>
+    </section>
+    <section class="gacha" id="gacha" hidden aria-labelledby="gacha-title">
+      <div class="gacha-card"><p class="gacha-kicker">コインで そうびを あつめよう</p><h2 id="gacha-title">装備ガチャ</h2>
+        <div class="gacha-machine" id="gacha-machine" data-rarity="0"><div id="gacha-effects" class="gacha-effects"></div><span id="gacha-capsule">?</span></div>
+        <p id="gacha-rarity" class="gacha-rarity"></p><p id="gacha-result" class="gacha-result">1回 30コイン</p>
+        <button id="draw-gacha" class="primary-button">30コインで回す</button><button id="back-to-game">メニューへ戻る</button>
+      </div>
+      <div class="collection-card"><h2>装備コレクション</h2><div id="gacha-collection" class="gacha-collection"></div></div>
+    </section>
+  </main>
+  <script src="dictionary.js"></script><script src="app.js"></script>
+</body>
+</html>

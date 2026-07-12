@@ -1,0 +1,6 @@
+.games { display: grid; gap: 22px; }
+.section-heading { grid-column: 1 / -1; }
+.hero-visual { background: radial-gradient(circle at 25% 20%, #6f83bf, transparent 28%), linear-gradient(145deg, #293968, #10182d); }
+.hero-icon { position: relative; z-index: 2; font-size: 118px; filter: drop-shadow(0 12px 5px #05091566); }
+.hero-card .card-label { background: #8f3042; }
+.hero-card .play-arrow { background: #ac3344; box-shadow: 0 5px 0 #68202f; }
