@@ -1,0 +1,122 @@
+const $ = (id) => document.getElementById(id);
+const QUESTION_COUNT = 10;
+const HINT_INTERVAL = 3000;
+const HARD_REVEAL_MISSES = 10;
+const els = Object.fromEntries(["start-screen","game","result","question-number","score","combo","mode-label","region","picture","picture-icon","picture-caption","japan-map","map-note","answer-name","hard-status","hint-timer","typing-line","typed","next","remaining","feedback","hints","rank","final-score","result-detail","result-icon","sound"].map(id => [id.replaceAll("-", "_"), $(id)]));
+const state = { mode:"easy", round:[], index:0, input:"", score:0, combo:0, misses:0, questionMisses:0, revealed:0, answerRevealed:false, startedAt:0, hintInterval:null, locked:false, sound:true };
+let audio;
+
+function shuffle(items) { return [...items].sort(() => Math.random() - .5); }
+function current() { return state.round[state.index]; }
+async function buildMap() {
+  const response = await fetch("assets/japan-prefectures-simplemaps.svg");
+  if (!response.ok) throw new Error("日本地図を読み込めませんでした");
+  els.japan_map.innerHTML = await response.text();
+  const svg = els.japan_map.querySelector("svg");
+  svg?.classList.add("gsi-map");
+  svg?.removeAttribute("width");
+  svg?.removeAttribute("height");
+  // 南西端の細かな離島と下余白を表示範囲から外し、本土と沖縄本島を大きく見せる。
+  svg?.setAttribute("viewBox","0 0 1000 710");
+  svg?.setAttribute("preserveAspectRatio","xMidYMid meet");
+  svg?.querySelectorAll('path[id^="JP"]').forEach(area=>{
+    area.classList.add("prefecture");
+    area.dataset.pref=String(Number(area.id.slice(2)));
+  });
+  if (!els.game.hidden && current()) focusMap(current());
+}
+
+function focusMap(prefecture) {
+  const svg=els.japan_map.querySelector("svg");
+  if(!svg)return;
+  let active;
+  svg.querySelectorAll(".prefecture").forEach(area=>{
+    const selected=Number(area.dataset.pref)===prefecture.id+1;
+    area.classList.toggle("active",selected);
+    if(selected)active=area;
+  });
+  if(!active)return;
+  const box=active.getBBox();
+  const width=1000/3,height=710/3; // 元の表示範囲に対して、ぴったり3倍ズーム。
+  const centerX=box.x+box.width/2,centerY=box.y+box.height/2;
+  const x=Math.max(0,Math.min(1000-width,centerX-width/2));
+  const y=Math.max(0,Math.min(846-height,centerY-height/2));
+  svg.setAttribute("viewBox",`${x} ${y} ${width} ${height}`);
+}
+function beep(kind) {
+  if (!state.sound) return;
+  audio ||= new AudioContext(); const osc=audio.createOscillator(), gain=audio.createGain();
+  const tones={key:[520,680,.05],miss:[130,80,.12],clear:[420,880,.28],hint:[620,760,.12]}; const [a,b,d]=tones[kind];
+  osc.type=kind==="clear"?"triangle":"sine"; osc.frequency.setValueAtTime(a,audio.currentTime); osc.frequency.linearRampToValueAtTime(b,audio.currentTime+d); gain.gain.setValueAtTime(.045,audio.currentTime); gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d); osc.connect(gain).connect(audio.destination); osc.start(); osc.stop(audio.currentTime+d);
+}
+function start(mode) {
+  clearInterval(state.hintInterval); Object.assign(state,{mode,round:shuffle(PREFECTURES).slice(0,QUESTION_COUNT),index:0,input:"",score:0,combo:0,misses:0,questionMisses:0,revealed:0,answerRevealed:false,locked:false});
+  els.start_screen.hidden=true; els.result.hidden=true; els.game.hidden=false; els.mode_label.textContent=mode.toUpperCase(); els.mode_label.className=mode; nextQuestion();
+}
+function nextQuestion() {
+  clearInterval(state.hintInterval); state.input=""; state.questionMisses=0; state.revealed=0; state.answerRevealed=false; state.locked=false; state.startedAt=performance.now();
+  const p=current(); if(!p){ finish(); return; }
+  els.question_number.textContent=state.index+1; els.region.textContent=p.region; els.picture_icon.textContent=p.icon; els.picture_caption.textContent=p.caption;
+  els.picture.style.setProperty("--hue", (p.id*37)%360); els.answer_name.textContent=state.mode==="easy"?p.name:"？？？";
+  els.answer_name.classList.toggle("secret",state.mode==="hard"); els.hard_status.hidden=state.mode!=="hard"; els.hard_status.querySelector("span").textContent=`あと${HARD_REVEAL_MISSES}ミスで県名公開`; els.hints.replaceChildren();
+  focusMap(p);
+  els.map_note.textContent=`${p.region}の光っている場所`;
+  if(state.mode==="hard") state.hintInterval=setInterval(updateHints,100);
+  render();
+}
+function updateHints() {
+  const elapsed=performance.now()-state.startedAt; const shouldReveal=Math.min(3,Math.floor(elapsed/HINT_INTERVAL));
+  while(state.revealed<shouldReveal) revealHint();
+  if(state.revealed<3){ const remaining=HINT_INTERVAL-(elapsed%HINT_INTERVAL); els.hint_timer.style.width=`${100*(1-remaining/HINT_INTERVAL)}%`; }
+}
+function easyHints(p) {
+  return [
+    `名前は「${p.name[0]}」から始まるよ`,
+    `「${p.caption}」で知られているよ`,
+    p.hints[2]
+  ];
+}
+function revealHint() {
+  const p=current(), hint=document.createElement("div"); state.revealed++;
+  const label=document.createElement("b"), text=document.createElement("span");
+  label.textContent=`ヒント ${state.revealed}`; text.textContent=easyHints(p)[state.revealed-1];
+  hint.append(label,text); els.hints.append(hint); beep("hint");
+  if(state.revealed===3){ els.hard_status.querySelector("span").textContent=`あと${HARD_REVEAL_MISSES-state.questionMisses}ミスで県名公開`; clearInterval(state.hintInterval); }
+}
+function render() {
+  const p=current(); if(!p)return; els.score.textContent=String(state.score).padStart(5,"0"); els.combo.textContent=state.combo;
+  els.typed.textContent=p.roman.slice(0,state.input.length); const next=p.roman[state.input.length]||""; els.next.textContent=state.mode==="hard"&&!state.answerRevealed?(next?"•":""):next;
+  els.remaining.textContent=state.mode==="hard"&&!state.answerRevealed?"•".repeat(Math.max(0,p.roman.length-state.input.length-1)):p.roman.slice(state.input.length+1);
+}
+function type(letter) {
+  if(state.locked||els.game.hidden||!/^[a-z]$/.test(letter)||!current())return;
+  const p=current(), expected=p.roman[state.input.length];
+  if(letter!==expected){
+    state.combo=0; state.misses++; state.questionMisses++; state.score=Math.max(0,state.score-25);
+    if(state.mode==="hard"&&!state.answerRevealed){
+      const remainingMisses=HARD_REVEAL_MISSES-state.questionMisses;
+      if(remainingMisses<=0){ state.answerRevealed=true; els.answer_name.textContent=p.name; els.answer_name.classList.remove("secret"); els.hard_status.querySelector("span").textContent="10回ミス：県名公開！"; }
+      else els.hard_status.querySelector("span").textContent=`あと${remainingMisses}ミスで県名公開`;
+    }
+    els.feedback.textContent="MISS! もう一度考えてみよう"; els.typing_line.classList.remove("miss"); void els.typing_line.offsetWidth; els.typing_line.classList.add("miss"); beep("miss"); render(); return;
+  }
+  state.input+=letter; state.combo++; state.score+=100+Math.min(state.combo,20)*5; els.feedback.textContent=state.combo>=5?`${state.combo} COMBO! いい調子！`:"GOOD!"; beep("key"); render();
+  if(state.input===p.roman) correct();
+}
+function correct() {
+  state.locked=true; clearInterval(state.hintInterval); const p=current(), seconds=(performance.now()-state.startedAt)/1000; state.score+=Math.max(0,Math.round(1000-seconds*40));
+  els.answer_name.textContent=p.name; els.answer_name.classList.remove("secret"); els.feedback.textContent=`正解！ ${p.name} ✨`; els.quiz_card?.classList?.add("clear"); els.game.classList.add("celebrate"); beep("clear"); render();
+  setTimeout(()=>{els.game.classList.remove("celebrate"); state.index++; nextQuestion();},1100);
+}
+function finish() {
+  clearInterval(state.hintInterval); els.game.hidden=true; els.result.hidden=false; els.final_score.textContent=String(state.score).padStart(5,"0");
+  const accuracy=Math.round(1000/(1000+state.misses)*100), ranks=state.score>=16000?["日本地理の達人","👑"]:state.score>=12000?["都道府県マスター","🏆"]:state.score>=8000?["日本一周トラベラー","🗾"]:["かけだし旅行者","🎒"];
+  els.rank.textContent=ranks[0]; els.result_icon.textContent=ranks[1]; els.result_detail.textContent=`正解 ${QUESTION_COUNT}問　・　ミス ${state.misses}回　・　正確さ ${accuracy}%`;
+}
+function showStart(){clearInterval(state.hintInterval);els.result.hidden=true;els.game.hidden=true;els.start_screen.hidden=false;}
+
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>start(b.dataset.mode)));
+document.addEventListener("keydown",e=>{if(!e.repeat)type(e.key.toLowerCase())});
+$("again").addEventListener("click",()=>start(state.mode)); $("back").addEventListener("click",showStart);
+els.sound.addEventListener("click",()=>{state.sound=!state.sound;els.sound.textContent=state.sound?"♪ 音 ON":"♪ 音 OFF";els.sound.setAttribute("aria-pressed",state.sound)});
+buildMap().catch(error=>{els.japan_map.textContent=error.message;console.error(error)});
