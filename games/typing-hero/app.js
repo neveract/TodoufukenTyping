@@ -43,7 +43,7 @@ function loadCollection() { try { return JSON.parse(localStorage.getItem(COLLECT
 const els = { time: $("time-left"), defeated: $("defeated-count"), score: $("score"), coins: $("coin-count"), hp: $("hp-bar"), enemyHp: $("enemy-hp"), enemyName: $("enemy-name"), field: $("battlefield"), hero: $("hero"), enemy: $("enemy"), enemyCard: $("enemy-card"), slash: $("slash"), damage: $("damage"), message: $("message"), japanese: $("japanese"), typed: $("typed"), nextKey: $("next-key"), remaining: $("remaining"), feedback: $("feedback"), keyboard: $("keyboard"), result: $("result"), finalScore: $("final-score"), finalDefeated: $("final-defeated"), rankStars: $("rank-stars"), rankTitle: $("rank-title"), detail: $("result-detail"), sound: $("sound"), gacha: $("gacha"), gachaResult: $("gacha-result"), gachaCapsule: $("gacha-capsule"), gachaMachine: $("gacha-machine"), gachaEffects: $("gacha-effects"), gachaRarity: $("gacha-rarity"), collection: $("gacha-collection") };
 els.difficulty = $("difficulty"); els.menu = $("start-menu"); els.hud = $("hud"); els.typingPanel = $("typing-panel");
 const state = { index: 0, input: "", score: 0, combo: 0, maxCombo: 0, correctKeys: 0, coins: loadCoins(), collection: loadCollection(), hp: 100, locked: false, sound: true, difficulty: "all", round: [], misses: 0, defeated: 0, timeLeft: TIME_LIMIT_SECONDS, finished: false, timerStarted: false };
-let audio, timerId;
+let audio, timerId, keyNoiseBuffer;
 
 function setHero(heroId) {
   const id = HEROES[heroId] ? heroId : DEFAULT_HERO;
@@ -115,6 +115,40 @@ function createKeyboard() {
     [...row].forEach((letter) => { const key = document.createElement("button"); key.textContent = letter.toUpperCase(); key.dataset.key = letter; key.addEventListener("click", () => type(letter)); line.append(key); });
     els.keyboard.append(line);
   });
+}
+function keyClickSound() {
+  if (!state.sound) return;
+  audio ||= new AudioContext();
+  const now = audio.currentTime;
+
+  if (!keyNoiseBuffer) {
+    keyNoiseBuffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * .035), audio.sampleRate);
+    const samples = keyNoiseBuffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+
+  const noise = audio.createBufferSource();
+  const highpass = audio.createBiquadFilter();
+  const clickGain = audio.createGain();
+  noise.buffer = keyNoiseBuffer;
+  highpass.type = "highpass";
+  highpass.frequency.value = 1800 + Math.random() * 500;
+  clickGain.gain.setValueAtTime(.035, now);
+  clickGain.gain.exponentialRampToValueAtTime(.001, now + .026);
+  noise.connect(highpass).connect(clickGain).connect(audio.destination);
+  noise.start(now);
+  noise.stop(now + .03);
+
+  const clack = audio.createOscillator();
+  const clackGain = audio.createGain();
+  clack.type = "triangle";
+  clack.frequency.setValueAtTime(165 + Math.random() * 35, now);
+  clack.frequency.exponentialRampToValueAtTime(85, now + .045);
+  clackGain.gain.setValueAtTime(.026, now);
+  clackGain.gain.exponentialRampToValueAtTime(.001, now + .05);
+  clack.connect(clackGain).connect(audio.destination);
+  clack.start(now);
+  clack.stop(now + .052);
 }
 function beep(kind) {
   if (!state.sound) return;
@@ -196,13 +230,14 @@ function animateHit(letter, onImpact) {
       spark.addEventListener("animationend", () => spark.remove(), { once: true });
       els.field.append(spark);
     }
-    els.damage.textContent = `-${damage}`; els.damage.className = `damage ${magicType}`; els.damage.style.left = `${impactCenterX - 24}px`; els.damage.style.top = `${impactCenterY - 34}px`; els.damage.style.right = "auto"; els.damage.style.bottom = "auto"; void els.damage.offsetWidth; els.damage.classList.add("show");
+    els.damage.textContent = `${damage}`; els.damage.className = `damage ${magicType}`; els.damage.style.left = `${impactCenterX - 24}px`; els.damage.style.top = `${impactCenterY - 34}px`; els.damage.style.right = "auto"; els.damage.style.bottom = "auto"; void els.damage.offsetWidth; els.damage.classList.add("show");
     magicHitSound(magicType);
     onImpact?.();
   }, Math.round(flightDuration * .86));
 }
 function type(letter) {
   if (state.locked || state.finished || !/^[a-z]$/.test(letter) || !current() || !difficulties[state.difficulty].keys.includes(letter)) return;
+  keyClickSound();
   if (!state.timerStarted) startTimer();
   const expected = current().roman[state.input.length];
   if (letter !== expected) {
